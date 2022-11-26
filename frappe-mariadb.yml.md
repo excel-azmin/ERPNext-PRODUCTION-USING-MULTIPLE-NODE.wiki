@@ -1,3 +1,4 @@
+```
 version: "3.7"
 
 services:
@@ -53,3 +54,5 @@ networks:
   frappe-network:
     name: frappe-network
     attachable: true
+
+```
