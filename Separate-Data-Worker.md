@@ -24,6 +24,18 @@ export WORKER_ID=$(docker node ls --filter "role=worker" | awk '{print $1}' | ta
 docker node update --label-add frappe-node.data=true $WORKER_ID
 ```
 
+
+
+```
+
+export NODE_ID=$(docker info -f '{{.Swarm.NodeID}}')
+docker node update --label-add frappe-node.data=true $NODE_ID
+export WORKER_ID=$(docker node ls --filter "role=worker" | awk '{print $1}' | tail +2)
+docker node update --label-add mongo-node.data=true $WORKER_ID
+
+```
+
+
 ### Add following section to rma-server and mongodb stacks
 
 ```yaml
