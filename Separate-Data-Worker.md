@@ -35,6 +35,18 @@ docker node update --label-add mongo-node.data=true $WORKER_ID
 
 ```
 
+# Worker Node 
+
+```
+apt update && apt upgrade -y
+apt install curl
+curl -fsSL get.docker.com -o get-docker.sh
+CHANNEL=stable sh get-docker.sh
+rm get-docker.sh
+
+```
+
+
 
 ### Add following section to rma-server and mongodb stacks
 
