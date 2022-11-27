@@ -4,6 +4,8 @@ Init swarm with `--advertise-addr` static address.
 
 ```shell
 docker swarm init --advertise-addr=X.X.X.X
+
+docker swarm join-token worker
 ```
 
 Note:
