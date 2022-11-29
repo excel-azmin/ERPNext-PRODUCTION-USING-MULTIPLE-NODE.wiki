@@ -1,84 +1,113 @@
 ```
-version: '3.7'
+
+version: "3.7"
 
 services:
-  global-mongodb:
-    image: 'bitnami/mongodb:4.2.8'
+  rma-frontend:
+    image: registry.gitlab.com/fnrfarid/excel-rma/rma-frontend:${RMA_FRONTEND_VERSION?Variable RMA_FRONTEND_VERSION not set}
     environment:
-      - MONGODB_ADVERTISED_HOSTNAME=global-mongodb
-      - MONGODB_REPLICA_SET_MODE=primary
-      - MONGODB_REPLICA_SET_KEY=ExcelMongoReplicaTest963
-      - MONGODB_ROOT_PASSWORD=admin2022
-      - MONGODB_USERNAME=rma-server
-      - MONGODB_PASSWORD=admin2022
-      - MONGODB_DATABASE=rma-server
-    volumes:
-      - 'mongodb-vol:/bitnami/mongodb'
+      - API_HOST=rma-server
+      - API_PORT=8800
+    healthcheck:
+      test: (echo >/dev/tcp/rma-server/8800) &>/dev/null && exit 0 || exit 1
+      interval: 1s
+      retries: 15
     networks:
-      - mongodb-network
+      - default
+      - traefik-public
     deploy:
-      restart_policy:
-        condition: on-failure
       placement:
         constraints:
-          - node.labels.mongo-node.data == true  
-
-  mongodb-secondary:
-    image: 'bitnami/mongodb:4.2.8'
-    depends_on:
-      - global-mongodb
-    environment:
-      - MONGODB_ADVERTISED_HOSTNAME=mongodb-secondary
-      - MONGODB_REPLICA_SET_MODE=secondary
-      - MONGODB_INITIAL_PRIMARY_HOST=global-mongodb
-      - MONGODB_INITIAL_PRIMARY_PORT_NUMBER=27017
-      - MONGODB_INITIAL_PRIMARY_ROOT_PASSWORD=admin2022
-      - MONGODB_REPLICA_SET_KEY=ExcelMongoReplicaTest963
-      - MONGODB_USERNAME=rma-server
-      - MONGODB_PASSWORD=admin2022
-      - MONGODB_DATABASE=rma-server
-
-    networks:
-      - mongodb-network
-    deploy:
+          - node.labels.mongo-node.data == true
       restart_policy:
         condition: on-failure
+      labels:
+        - "traefik.enable=true"
+        - "traefik.docker.network=traefik-public"
+        - "traefik.constraint-label=traefik-public"
+        - "traefik.http.routers.rma-frontend.rule=Host(`${SITE?Variable SITE not set}`)"
+        - "traefik.http.routers.rma-frontend.entrypoints=http"
+        - "traefik.http.routers.rma-frontend.middlewares=https-redirect"
+        - "traefik.http.middlewares.rma-frontend.headers.contentTypeNosniff=true"
+        - "traefik.http.routers.rma-frontend-https.rule=Host(`${SITE?Variable SITE not set}`)"
+        - "traefik.http.routers.rma-frontend-https.entrypoints=https"
+        - "traefik.http.routers.rma-frontend-https.tls=true"
+        - "traefik.http.routers.rma-frontend-https.tls.certresolver=le"
+        - "traefik.http.services.rma-frontend.loadbalancer.server.port=8080"
+
+  rma-warranty:
+    image: registry.gitlab.com/fnrfarid/excel-rma/rma-warranty:${RMA_WARRANTY_VERSION?Variable RMA_WARRANTY_VERSION not set}
+    environment:
+      - API_HOST=rma-server
+      - API_PORT=8800
+    networks:
+      - default
+      - traefik-public
+    deploy:
       placement:
         constraints:
-          - node.labels.mongo-node.data == true  
-
-  mongodb-arbiter:
-    image: 'bitnami/mongodb:4.2.8'
-    depends_on:
-      - global-mongodb
-    environment:
-      - MONGODB_ADVERTISED_HOSTNAME=mongodb-arbiter
-      - MONGODB_REPLICA_SET_MODE=arbiter
-      - MONGODB_INITIAL_PRIMARY_HOST=global-mongodb
-      - MONGODB_INITIAL_PRIMARY_PORT_NUMBER=27017
-      - MONGODB_INITIAL_PRIMARY_ROOT_PASSWORD=admin2022
-      - MONGODB_REPLICA_SET_KEY=ExcelMongoReplicaTest963
-
-      - MONGODB_USERNAME=rma-server
-      - MONGODB_PASSWORD=admin2022
-      - MONGODB_DATABASE=rma-server
-    networks:
-      - mongodb-network
-    deploy:
+          - node.labels.mongo-node.data == true
       restart_policy:
         condition: on-failure
+      labels:
+        - "traefik.enable=true"
+        - "traefik.docker.network=traefik-public"
+        - "traefik.constraint-label=traefik-public"
+        - "traefik.http.routers.rma-warranty.rule=Host(`${WARRANTY_SITE?Variable WARRANTY_SITE not set}`)"
+        - "traefik.http.routers.rma-warranty.entrypoints=http"
+        - "traefik.http.routers.rma-warranty.middlewares=https-redirect"
+        - "traefik.http.middlewares.rma-warranty.headers.contentTypeNosniff=true"
+        - "traefik.http.routers.rma-warranty-https.rule=Host(`${WARRANTY_SITE?Variable WARRANTY_SITE not set}`)"
+        - "traefik.http.routers.rma-warranty-https.entrypoints=https"
+        - "traefik.http.routers.rma-warranty-https.tls=true"
+        - "traefik.http.routers.rma-warranty-https.tls.certresolver=le"
+        - "traefik.http.services.rma-warranty.loadbalancer.server.port=8080"
+
+  rma-server:
+    image: registry.gitlab.com/fnrfarid/excel-rma/rma-server:${RMA_SERVER_VERSION?Variable RMA_SERVER_VERSION not set}
+    deploy:
       placement:
         constraints:
-          - node.labels.mongo-node.data == true  
-
-volumes:
-  mongodb-vol:
-    driver: local
+          - node.labels.mongo-node.data == true
+      restart_policy:
+        condition: on-failure
+    healthcheck:
+      test: (echo >/dev/tcp/rma-server/8800) &>/dev/null && exit 0 || exit 1
+      interval: 1s
+      retries: 15
+    environment:
+      - DB_HOST=global-mongodb
+      - DB_NAME=${SERVER_DB}
+      - DB_PASSWORD=${SERVER_DB_PASSWORD}
+      - DB_USER=${SERVER_USER}
+      - CACHE_DB_NAME=${CACHE_DB}
+      - CACHE_DB_PASSWORD=${CACHE_DB_PASSWORD}
+      - CACHE_DB_USER=${CACHE_USER}
+      - NODE_ENV=production
+      - NODE_OPTIONS=--max-old-space-size=4096
+      - AGENDA_JOBS_CONCURRENCY=1
+    networks:
+      - default
+      - mongodb-network
 
 networks:
+  traefik-public:
+    external: true
   mongodb-network:
-    name: mongodb-network
-    attachable: true    
+    external: true
+
+# DB_NAME=rma-server
+# RMA_SERVER_VERSION=2.0.0-alpha.4
+# RMA_WARRANTY_VERSION=2.0.0-alpha.4
+# RMA_FRONTEND_VERSION=2.0.0-alpha.4
+# DB_USER=rma-server
+# DB_PASSWORD=admin2022
+# CACHE_DB_NAME=cache-db
+# CACHE_DB_USER=cache-db
+# CACHE_DB_PASSWORD=admin2022
+# SITE=drill-rma.pixfar.com
+# WARRANTY_SITE=drill-warranty.pixfar.com
+  
 
 # DB_NAME=rma-server
 # RMA_SERVER_VERSION=2.0.0-alpha.4
