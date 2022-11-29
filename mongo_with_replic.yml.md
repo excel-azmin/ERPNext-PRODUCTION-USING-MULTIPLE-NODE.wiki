@@ -78,7 +78,7 @@ volumes:
 networks:
   mongodb-network:
     name: mongodb-network
-    attachable: true    
+    attachable: true     
 
 
 # rs.slaveOk()
