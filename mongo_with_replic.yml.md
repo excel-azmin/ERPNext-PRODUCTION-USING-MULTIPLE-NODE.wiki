@@ -85,7 +85,7 @@ networks:
 # db.getMongo().setSlaveOk()
 
 # rs.initiate()
-# rs.add(mongodb-secondary)
+# rs.add('mongodb-secondary')
 # rs.status().members
 # rs.addArb(ARBITER_NODE_HOST)
 
